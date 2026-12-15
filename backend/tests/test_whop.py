@@ -353,6 +353,23 @@ def test_orders_list_carries_whop_and_reuses_open_order(whop_env, admin):
     assert [o["provider"] for o in billing["orders"]] == ["whop", "whop"]
 
 
+def test_changed_whop_plan_id_is_not_reused_from_old_open_order(whop_env, monkeypatch):
+    """New price on Whop = new plan id. An unpaid order on the old plan must not reopen it."""
+    client = _signed_in(address("newplan"))
+    first = _checkout(client, "starter")
+    assert first["whop_plan"] == SUB_PLANS["starter"]
+
+    monkeypatch.setattr(settings, "whop_plan_subscription", {**SUB_PLANS, "starter": "plan_starter_new"})
+    second = _checkout(client, "starter")
+    assert second["whop_plan"] == "plan_starter_new"
+    assert second["order_id"] != first["order_id"]
+    assert _checkout(client, "starter")["order_id"] == second["order_id"]
+
+    statuses = {r["id"]: r["status"] for r in client.get("/api/v1/billing/orders").json()}
+    assert statuses[first["order_id"]] == "expired"
+    assert statuses[second["order_id"]] == "pending"
+
+
 # --------------------------------------------------------------------------
 # webhook verification & settlement
 # --------------------------------------------------------------------------

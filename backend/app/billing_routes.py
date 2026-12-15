@@ -284,6 +284,14 @@ def checkout(
     ref_channel_for_meta = (coupon["channel"] if coupon else None) or (ref_row.channel if ref_row and ref_code_for_meta else None)
 
     existing = _open_order(db, user, payload.kind, plan.id, amount, provider, coupon_code=coupon_code)
+    if existing is not None and existing.whop_plan_id and existing.whop_plan_id.strip() != base_whop_plan:
+        # The Whop plan id for this purchase was changed (e.g. a new price on
+        # Whop). Don't reopen the old, possibly retired Whop plan: retire the
+        # unpaid order and start a fresh one on the current plan. A late
+        # payment on it would still settle (webhook accepts expired orders).
+        existing.status = "expired"
+        db.commit()
+        existing = None
     if existing is not None:
         resolved_plan = existing.whop_plan_id or base_whop_plan
         existing_meta = _build_whop_metadata(
