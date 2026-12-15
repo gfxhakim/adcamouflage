@@ -639,6 +639,8 @@ def _handle_payment_failed(db: Session, event: dict) -> JSONResponse:
     order_id = whop.order_id_from_event(event)
     payment_id = whop.payment_id_from_event(event)
     membership_id = whop.membership_id_from_event(event)
+    reason = whop.failure_reason_from_event(event)
+    because = f": {reason}" if reason else ""
 
     order = db.get(Order, order_id) if order_id else None
     if order is None and payment_id:
@@ -647,7 +649,7 @@ def _handle_payment_failed(db: Session, event: dict) -> JSONResponse:
         ).scalar_one_or_none()
     if order is not None and order.provider == whop.PROVIDER and order.status == "pending":
         void_order(db, order, "invalid")
-        log_activity(db, order.user_id, "payment", f"Whop payment failed for order {order.id}")
+        log_activity(db, order.user_id, "payment", f"Whop payment failed for order {order.id}{because}")
         return JSONResponse({"ok": True, "failed_order": order.id})
 
     user: User | None = db.get(User, order.user_id) if order is not None else None
@@ -670,9 +672,9 @@ def _handle_payment_failed(db: Session, event: dict) -> JSONResponse:
                 .order_by(Order.created_at.desc())
                 .limit(1)
             ).scalar_one_or_none()
-        log_activity(db, user.id, "payment", "Whop renewal payment failed")
+        log_activity(db, user.id, "payment", f"Whop renewal payment failed{because}")
         if order is not None:
-            notify.needs_review(order, user.email, "Whop renewal payment failed", name=user.display_name)
+            notify.needs_review(order, user.email, f"Whop renewal payment failed{because}", name=user.display_name)
         return JSONResponse({"ok": True, "failed_noted": True})
     return JSONResponse({"ok": True, "ignored": "unknown payment"})
 

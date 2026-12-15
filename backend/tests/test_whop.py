@@ -587,6 +587,17 @@ def test_whop_payment_failed_and_refund_webhooks(whop_env):
     assert _load(email).is_active is False
 
 
+def test_failure_reason_from_event_reads_whop_decline_fields():
+    assert whop.failure_reason_from_event({"data": {"decline_code": "insufficient_funds"}}) == "insufficient funds"
+    assert (
+        whop.failure_reason_from_event(
+            {"data": {"decline_code": "bank_declined", "failure_message": "Your card was declined."}}
+        )
+        == "Your card was declined. (bank_declined)"
+    )
+    assert whop.failure_reason_from_event({"data": {}}) == ""
+
+
 def test_whop_dispute_webhooks_stop_account_and_refund_on_loss(whop_env):
     email = address("dispute")
     client = _signed_in(email)
