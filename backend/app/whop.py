@@ -269,6 +269,17 @@ def plan_for_whop_id(whop_plan_id: str) -> tuple[str, str] | None:
     return None
 
 
+def failure_reason_from_event(event: dict[str, Any]) -> str:
+    """Whop's reason for a failed payment (decline code and/or message), or ''."""
+
+    data = _event_data(event)
+    code = str(data.get("decline_code") or "").strip()
+    message = str(data.get("failure_message") or "").strip()
+    if code and message and code.replace("_", " ").lower() not in message.lower():
+        return f"{message} ({code})"[:200]
+    return (message or code.replace("_", " "))[:200]
+
+
 def refund_id_from_event(event: dict[str, Any]) -> str:
     """Pull Whop's refund id (``rf_...``) from a refund webhook event."""
 
